@@ -15,6 +15,7 @@ export default async function handler(req, res) {
     }));
 
     const origin = req.headers.origin || `https://${req.headers.host}`;
+    const fullAddress = `${payer.address || ''}, ${payer.comuna || ''}`.trim();
 
     const response = await fetch('https://api.mercadopago.com/checkout/preferences', {
       method: 'POST',
@@ -27,6 +28,25 @@ export default async function handler(req, res) {
         payer: {
           name: payer.name,
           email: payer.email,
+          identification: payer.rut ? {
+            type: 'RUT',
+            number: payer.rut,
+          } : undefined,
+          phone: payer.phone ? {
+            number: payer.phone,
+          } : undefined,
+          address: fullAddress ? {
+            street_name: fullAddress,
+          } : undefined,
+        },
+        external_reference: `VD | ${payer.name} | RUT:${payer.rut} | TEL:${payer.phone || 'N/A'} | DIR:${fullAddress}`,
+        metadata: {
+          nombre: payer.name,
+          rut: payer.rut,
+          email: payer.email,
+          telefono: payer.phone || 'No indicado',
+          direccion: payer.address,
+          comuna: payer.comuna,
         },
         back_urls: {
           success: `${origin}/?pago=exito`,
