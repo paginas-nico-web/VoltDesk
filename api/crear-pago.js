@@ -1,0 +1,51 @@
+export default async function handler(req, res) {
+  if (req.method !== 'POST') {
+    return res.status(405).json({ error: 'Método no permitido' });
+  }
+
+  try {
+    const { items, payer, discountApplied } = req.body;
+    const factor = discountApplied ? 0.9 : 1; // Aplica 10% si usó VOLT10
+
+    const mpItems = items.map((item) => ({
+      title: item.color ? `${item.name} (${item.color})` : item.name,
+      quantity: Number(item.qty),
+      unit_price: Math.round(Number(item.price) * factor),
+      currency_id: 'CLP',
+    }));
+
+    const origin = req.headers.origin || `https://${req.headers.host}`;
+
+    const response = await fetch('https://api.mercadopago.com/checkout/preferences', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${process.env.MP_ACCESS_TOKEN}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        items: mpItems,
+        payer: {
+          name: payer.name,
+          email: payer.email,
+        },
+        back_urls: {
+          success: `${origin}/?pago=exito`,
+          failure: `${origin}/?pago=error`,
+          pending: `${origin}/?pago=pendiente`,
+        },
+        auto_return: 'approved',
+        statement_descriptor: 'VOLTDESK CHILE',
+      }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      return res.status(400).json({ error: data.message || 'Error al crear preferencia en Mercado Pago' });
+    }
+
+    return res.status(200).json({ init_point: data.init_point });
+  } catch (error) {
+    return res.status(500).json({ error: 'Error interno del servidor' });
+  }
+}
