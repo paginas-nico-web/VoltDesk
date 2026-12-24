@@ -4,7 +4,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { items, payer, discountApplied } = req.body;
+    const { items, payer, discountApplied, shippingCost } = req.body;
     const factor = discountApplied ? 0.9 : 1; // Aplica 10% si usó VOLT10
 
     const mpItems = items.map((item) => ({
@@ -13,6 +13,15 @@ export default async function handler(req, res) {
       unit_price: Math.round(Number(item.price) * factor),
       currency_id: 'CLP',
     }));
+
+    if (Number(shippingCost) > 0) {
+      mpItems.push({
+        title: 'Costo de envío internacional',
+        quantity: 1,
+        unit_price: Math.round(Number(shippingCost)),
+        currency_id: 'CLP',
+      });
+    }
 
     const origin = req.headers.origin || `https://${req.headers.host}`;
     const fullAddress = `${payer.address || ''}, ${payer.comuna || ''}`.trim();
@@ -47,6 +56,7 @@ export default async function handler(req, res) {
           telefono: payer.phone || 'No indicado',
           direccion: payer.address,
           comuna: payer.comuna,
+          envio: Number(shippingCost) || 0,
         },
         back_urls: {
           success: `${origin}/?pago=exito`,
