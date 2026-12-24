@@ -15,7 +15,7 @@
 
   <!-- Barra superior -->
   <div class="bg-sky-500 text-slate-950 text-xs font-semibold text-center py-2 px-4">
-    Envío internacional directo a todo Chile (10 a 20 días hábiles) · Envío GRATIS sobre $25.000 · Cupón: <span class="underline">VOLT10</span>
+    Envío internacional directo a todo Chile (10 a 20 días hábiles) · Envío $2.990 (GRATIS sobre $25.000) · Cupón: <span class="underline">VOLT10</span>
   </div>
 
   <!-- Header -->
@@ -64,7 +64,7 @@
   <section id="catalogo" class="max-w-6xl mx-auto px-4 py-14 border-t border-slate-900">
     <div class="text-center mb-10">
       <h2 class="text-3xl font-bold">Nuestro Catálogo</h2>
-      <p class="text-slate-400 text-sm mt-2">Precios finales en pesos chilenos (CLP). Envío gratis sobre $25.000.</p>
+      <p class="text-slate-400 text-sm mt-2">Precios finales en pesos chilenos (CLP). Envío $2.990 (gratis sobre $25.000).</p>
     </div>
 
     <div id="product-grid" class="grid grid-cols-1 md:grid-cols-3 gap-6"></div>
@@ -182,6 +182,10 @@
         <span class="text-slate-400">Subtotal</span>
         <span id="cart-subtotal">$0</span>
       </div>
+      <div class="flex justify-between text-sm">
+        <span class="text-slate-400">Envío</span>
+        <span id="cart-shipping">$0</span>
+      </div>
       <div class="flex justify-between text-base font-bold">
         <span>Total a pagar</span>
         <span id="cart-total" class="text-sky-400">$0</span>
@@ -213,7 +217,7 @@
         desc: '1 metro, diseño trenzado reforzado de carga rápida. Alternativo compatible con iPhone 15/16/17 y Android.',
         colors: ['Blanco', 'Celeste', 'Lila', 'Naranja', 'Amarillo'],
         colorImages: {
-          Blanco: 'cable-blanco.jpg',
+          Blanco: 'img/cable-blanco.jpg',
           Celeste: 'img/cable-celeste.jpg',
           Lila: 'img/cable-lila.jpg',
           Naranja: 'img/cable-naranja.jpg',
@@ -239,6 +243,7 @@
     };
 
     const FREE_SHIPPING_THRESHOLD = 25000;
+    const SHIPPING_COST = 2990;
     let cart = [];
     let selectedCableColor = 'Celeste';
     let couponApplied = false;
@@ -356,13 +361,16 @@
       }
 
       const rawSubtotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
-      const total = couponApplied ? rawSubtotal * 0.9 : rawSubtotal;
+      const discountedSubtotal = couponApplied ? rawSubtotal * 0.9 : rawSubtotal;
+      const shippingFee = (cart.length > 0 && discountedSubtotal < FREE_SHIPPING_THRESHOLD) ? SHIPPING_COST : 0;
+      const total = discountedSubtotal + shippingFee;
 
       document.getElementById('cart-subtotal').textContent = formatCLP(rawSubtotal);
+      document.getElementById('cart-shipping').textContent = cart.length === 0 ? '$0' : (shippingFee === 0 ? 'GRATIS' : formatCLP(shippingFee));
       document.getElementById('cart-total').textContent = formatCLP(total);
 
-      const remaining = Math.max(0, FREE_SHIPPING_THRESHOLD - total);
-      const pct = Math.min(100, (total / FREE_SHIPPING_THRESHOLD) * 100);
+      const remaining = Math.max(0, FREE_SHIPPING_THRESHOLD - discountedSubtotal);
+      const pct = Math.min(100, (discountedSubtotal / FREE_SHIPPING_THRESHOLD) * 100);
       document.getElementById('shipping-bar').style.width = pct + '%';
       document.getElementById('shipping-text').textContent = remaining === 0
         ? '¡Tienes envío internacional GRATIS!'
@@ -398,8 +406,11 @@
       btn.disabled = true;
       btn.textContent = 'Conectando con Mercado Pago...';
 
+      const discountedSubtotal = cart.reduce((s, i) => s + i.price * i.qty, 0) * (couponApplied ? 0.9 : 1);
+      const shippingCost = discountedSubtotal < FREE_SHIPPING_THRESHOLD ? SHIPPING_COST : 0;
+
       localStorage.setItem('voltdesk_pending_order', JSON.stringify({
-        name, rut, email, phone, address, comuna, cart
+        name, rut, email, phone, address, comuna, cart, shippingCost
       }));
 
       try {
@@ -409,7 +420,8 @@
           body: JSON.stringify({
             items: cart,
             payer: { name, rut, email, phone, address, comuna },
-            discountApplied: couponApplied
+            discountApplied: couponApplied,
+            shippingCost
           })
         });
 
@@ -436,8 +448,9 @@
       const address = document.getElementById('checkout-address').value.trim() || 'Pendiente';
       const comuna = document.getElementById('checkout-comuna').value.trim() || 'Pendiente';
       const lines = cart.map(i => `• ${i.qty}x ${i.name}${i.color ? ' (' + i.color + ')' : ''}`).join('%0A');
+      const shipping = document.getElementById('cart-shipping').textContent;
       const total = document.getElementById('cart-total').textContent;
-      const msg = `Hola VoltDesk! Quiero confirmar mi pedido:%0A${lines}%0ATotal: ${total}%0ANombre: ${name}%0ARUT: ${rut}%0ATeléfono: ${phone}%0ADirección: ${address}, ${comuna}`;
+      const msg = `Hola VoltDesk! Quiero confirmar mi pedido:%0A${lines}%0AEnvío: ${shipping}%0ATotal: ${total}%0ANombre: ${name}%0ARUT: ${rut}%0ATeléfono: ${phone}%0ADirección: ${address}, ${comuna}`;
       window.open(`https://wa.me/56900000000?text=${msg}`, '_blank');
     }
 
